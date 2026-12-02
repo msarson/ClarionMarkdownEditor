@@ -139,11 +139,33 @@
             });
 
             tabBar.appendChild(tabEl);
+            updateTabTooltip(tabId);
 
             // Switch to the new tab
             switchTab(tabId);
 
             return tabId;
+        }
+
+        // The full path of a tab's file, or its name when it has no file (URL, untitled).
+        function tabFullName(tab) {
+            return tab ? (tab.filePath || tab.fileName || '') : '';
+        }
+
+        // Tab titles are cut off at the tab's width: show the full path when hovering the tab.
+        function updateTabTooltip(tabId) {
+            var tabEl = tabBar.querySelector('[data-tab-id="' + tabId + '"]');
+            if (tabEl) tabEl.title = tabFullName(tabs[tabId]);
+        }
+
+        // Show the active tab's full path in the status bar (empty on the Start Page).
+        function updateActiveFilePath() {
+            var el = document.getElementById('activeFilePath');
+            if (!el) return;
+            var tab = tabs[activeTabId];
+            var text = tab && !tab.isStartPage ? tabFullName(tab) : '';
+            el.textContent = text;
+            el.title = text;
         }
 
         // Switch to a specific tab
@@ -180,6 +202,7 @@
 
             // Load the tab's content
             activeTabId = tabId;
+            updateActiveFilePath();
             editor.value = tabs[tabId].content;
             isDirty = tabs[tabId].isDirty;
             editor.readOnly = tabs[tabId].isReadOnly === true;
@@ -632,6 +655,8 @@
                     titleEl.textContent = fileName;
                 }
             }
+            updateTabTooltip(tabId);
+            if (tabId === activeTabId) updateActiveFilePath();
 
             if (typeof isReadOnly === 'boolean') {
                 tabs[tabId].isReadOnly = isReadOnly;
@@ -775,6 +800,7 @@
             }
 
             activeTabId = 'startPage';
+            updateActiveFilePath();
             showStartPage();
         }
 

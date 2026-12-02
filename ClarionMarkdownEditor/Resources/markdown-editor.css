@@ -163,6 +163,8 @@
 
         /* Status bar */
         .statusbar { padding: 4px 8px; background: #e0e0e0; border-top: 1px solid #ccc; font-size: 11px; color: #666; display: flex; justify-content: space-between; }
+        /* Full path of the active tab (tab titles are cut off); the full text is also its tooltip */
+        .statusbar-path { flex: 1; min-width: 0; margin: 0 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
         /* Tab bar styles */
         .tab-bar {
