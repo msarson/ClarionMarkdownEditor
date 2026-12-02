@@ -65,7 +65,11 @@ namespace ClarionMarkdownEditor
         private string _tempHtmlPath;
         private bool _isWebView2Ready = false;
         private bool _initializationStarted = false;
-        private string _pendingFilePath = null;
+        // True once markdown-editor.html has loaded and its startup scripts have run. WebView2 is
+        // ready (_isWebView2Ready) before that, while the page is still loading, and a tab added
+        // then never appears. Files and URLs that arrive earlier are queued and opened afterwards.
+        private bool _isPageReady = false;
+        private readonly List<string> _pendingFilePaths = new List<string>();
         private string _pendingUrl = null;
         private bool _isDarkMode = false;
 
@@ -234,22 +238,21 @@ namespace ClarionMarkdownEditor
                             // Show the running version on the Start Page and in the About dialog
                             await webView.ExecuteScriptAsync(
                                 $"setAddinInfo(\"{EscapeJsString(AddinInfo.Version)}\", \"{EscapeJsString(AddinInfo.InstallFolder)}\")");
-                            if (!string.IsNullOrEmpty(_pendingFilePath))
-                            {
-                                var path = _pendingFilePath;
-                                _pendingFilePath = null;
+                            // From here on LoadFile and LoadUrlAsync go straight to the page. Nothing
+                            // is awaited between setting the flag and draining the queue, so no call
+                            // can slip in between.
+                            _isPageReady = true;
+                            var pendingFiles = _pendingFilePaths.ToList();
+                            _pendingFilePaths.Clear();
+                            var pendingUrl = _pendingUrl;
+                            _pendingUrl = null;
+
+                            foreach (var path in pendingFiles)
                                 OpenFile(path);
-                            }
-                            else if (!string.IsNullOrEmpty(_pendingUrl))
-                            {
-                                var url = _pendingUrl;
-                                _pendingUrl = null;
-                                _ = LoadUrlAsync(url);
-                            }
-                            else
-                            {
+                            if (!string.IsNullOrEmpty(pendingUrl))
+                                _ = LoadUrlAsync(pendingUrl);
+                            if (pendingFiles.Count == 0 && string.IsNullOrEmpty(pendingUrl))
                                 ShowStartPage();
-                            }
                         }
                     };
                 }
@@ -767,9 +770,9 @@ namespace ClarionMarkdownEditor
 
         public void LoadFile(string filePath)
         {
-            if (!_isWebView2Ready)
+            if (!_isPageReady)
             {
-                _pendingFilePath = filePath;
+                _pendingFilePaths.Add(filePath);
                 return;
             }
             OpenFile(filePath);
@@ -777,13 +780,13 @@ namespace ClarionMarkdownEditor
 
         /// <summary>
         /// Loads a Markdown document from a URL into a new read-only tab.
-        /// Defers if WebView2 isn't ready yet; the post-init handler replays.
+        /// Defers until the editor page has loaded; the post-load handler replays.
         /// </summary>
         public async Task LoadUrlAsync(string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return;
 
-            if (!_isWebView2Ready)
+            if (!_isPageReady)
             {
                 _pendingUrl = url;
                 return;
