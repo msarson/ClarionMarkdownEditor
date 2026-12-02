@@ -1013,16 +1013,56 @@ namespace ClarionMarkdownEditor
                 dialog.Filter = "Markdown files (*.md)|*.md|Text files (*.txt)|*.txt|All files (*.*)|*.*";
                 dialog.Title = "Open Markdown File";
 
+                // Start in the open solution's folder, unless the last folder used is inside it
+                // (then keep that one). Without a solution, the last folder used, as before.
                 var lastFolder = _settingsService.Get("LastOpenFolder");
-                if (!string.IsNullOrEmpty(lastFolder) && Directory.Exists(lastFolder))
+                if (string.IsNullOrEmpty(lastFolder) || !Directory.Exists(lastFolder))
+                    lastFolder = null;
+                var solutionFolder = GetOpenSolutionFolder();
+                var initialFolder = lastFolder;
+                if (solutionFolder != null && !IsSameOrInsideFolder(lastFolder, solutionFolder))
+                    initialFolder = solutionFolder;
+                if (initialFolder != null)
                 {
-                    dialog.InitialDirectory = lastFolder;
+                    dialog.InitialDirectory = initialFolder;
                 }
 
                 if (dialog.ShowDialog() == DialogResult.OK)
                 {
+                    // Remember the folder even when the file is already open in a tab
+                    // (OpenFile then only switches to that tab and doesn't store it).
+                    _settingsService.Set("LastOpenFolder", Path.GetDirectoryName(dialog.FileName));
                     OpenFile(dialog.FileName);
                 }
+            }
+        }
+
+        /// <summary>The folder of the solution open in the IDE, or null when none is open.</summary>
+        private static string GetOpenSolutionFolder()
+        {
+            try
+            {
+                var folder = ICSharpCode.SharpDevelop.Project.ProjectService.OpenSolution?.Directory;
+                return !string.IsNullOrEmpty(folder) && Directory.Exists(folder) ? folder : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static bool IsSameOrInsideFolder(string path, string folder)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(folder)) return false;
+            try
+            {
+                var p = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                var f = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                return p.StartsWith(f, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
             }
         }
 
