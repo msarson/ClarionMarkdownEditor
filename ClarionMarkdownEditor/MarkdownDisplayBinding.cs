@@ -28,8 +28,14 @@ namespace ClarionMarkdownEditor
 
             if (existing != null)
             {
+                // Return null, not the instance: the IDE calls ShowView on what we return, and ShowView
+                // adds it to ViewContentCollection again on every open (three .md opens = three entries
+                // for one tab). Closing the tab removes only one; the rest keep a disposed control, are
+                // listed as open files, and the next .md open reuses one and fails with "Cannot load file".
+                // FileService.OpenFile then finds the editor by its FileName, which Load has just set.
                 existing.Load(fileName);
-                return existing;
+                existing.WorkbenchWindow.SelectWindow();
+                return null;
             }
 
             // No existing instance — create a new one
