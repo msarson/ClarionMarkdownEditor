@@ -219,6 +219,8 @@
         .tab .tab-close:hover { background: #555; color: #fff; }
         .tab.active .tab-close { color: #aaa; }
         .tab.active .tab-close:hover { background: #555; color: #fff; }
+        /* The Start Page can only be closed while a file tab is open */
+        .tab[data-tab-id="startPage"]:only-child .tab-close { display: none; }
 
         /* Tab context menu */
         .tab-context-menu {

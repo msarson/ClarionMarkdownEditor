@@ -734,15 +734,22 @@
                 isStartPage: true
             };
 
-            // Create tab element (no close button - Start Page cannot be closed)
+            // Create tab element. Its close button is hidden while it is the only tab (CSS),
+            // see closeStartPageTab.
             var tabEl = document.createElement('div');
             tabEl.className = 'tab';
             tabEl.setAttribute('data-tab-id', 'startPage');
-            tabEl.innerHTML = '<span class="tab-title">Start Page</span>';
+            tabEl.innerHTML = '<span class="tab-title">Start Page</span>' +
+                              '<span class="tab-close" title="Close">&times;</span>';
 
             // Tab click handler
             tabEl.addEventListener('click', function(e) {
-                switchToStartPage();
+                if (e.target.classList.contains('tab-close')) {
+                    e.stopPropagation();
+                    closeStartPageTab();
+                } else {
+                    switchToStartPage();
+                }
             });
 
             // Insert at beginning of tab bar
@@ -754,6 +761,25 @@
             }
 
             switchToStartPage();
+        }
+
+        // Close the Start Page tab, only while a file tab is open: with none, the Start Page is
+        // all there is to show, and closing the last file tab brings it back (CloseTab in C#).
+        // View > Start Page shows it again. C# doesn't track this tab, so it closes here; the
+        // switch to a file tab tells C# which tab is active.
+        function closeStartPageTab() {
+            var fileTabIds = Object.keys(tabs).filter(function(id) {
+                return id !== 'startPage';
+            });
+            if (fileTabIds.length === 0) return;
+
+            var tabEl = tabBar.querySelector('[data-tab-id="startPage"]');
+            if (tabEl) tabEl.remove();
+            delete tabs['startPage'];
+
+            if (activeTabId === 'startPage') {
+                switchTab(fileTabIds[fileTabIds.length - 1]);
+            }
         }
 
         function switchToStartPage() {
